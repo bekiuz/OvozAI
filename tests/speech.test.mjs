@@ -51,9 +51,15 @@ test('queues each chunk and advances after the previous utterance ends', () => {
   app.context.speak();
   assert.equal(app.calls.length, 1);
   assert.ok(app.calls[0].text.length <= 220);
-  app.calls[0].onend();
-  assert.equal(app.calls.length, 2);
-  app.calls[1].onend();
+  let completed = 0;
+  const totalChunks = app.context.speechQueue.length;
+  while (completed < totalChunks) {
+    const utterance = app.calls[completed];
+    assert.ok(utterance, 'each speech chunk should be queued');
+    utterance.onend();
+    completed += 1;
+  }
+  assert.equal(app.calls.length, totalChunks);
   assert.match(app.elements.status.textContent, /tugadi/);
 });
 
