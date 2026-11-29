@@ -73,3 +73,18 @@ test('pause and resume controls do not clear the active queue', () => {
   assert.match(app.elements.status.textContent, /davom etmoqda/);
   assert.equal(app.calls.length, 1);
 });
+
+test('ignores cancellation callbacks from an older speech run', () => {
+  const app = createApp();
+  app.elements.txt.value = 'Old text.';
+  app.context.speak();
+  const oldUtterance = app.calls[0];
+
+  app.elements.txt.value = 'New text.';
+  app.context.speak();
+  const newUtterance = app.calls[1];
+
+  oldUtterance.onerror({ error: 'canceled' });
+  newUtterance.onend();
+  assert.match(app.elements.status.textContent, /tugadi/);
+});
