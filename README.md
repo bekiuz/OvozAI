@@ -11,6 +11,8 @@ O‘zbek tilidagi matn va nutq bilan ishlash uchun brauzer audio vositalari prot
 - O‘qishni to‘xtatish, natijani nusxalash va TXT fayl sifatida yuklab olish.
 - Mobilga mos interfeys.
 
+- Uzun matnni 220 belgigacha bo‘lgan bo‘laklarda navbat bilan o‘qish va progressni ko‘rsatish.
+
 ## Ishga tushirish
 
 `index.html` faylini brauzerda oching yoki GitHub Pages orqali joylashtiring. Ayrim brauzer funksiyalari HTTPS talab qilishi mumkin.
