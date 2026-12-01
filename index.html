@@ -3,7 +3,59 @@ const $=id=>document.getElementById(id),area=$('txt');let recognition=null,avail
 area.addEventListener('input',count);
 function count(){let value=area.value.trim(),words=value?value.split(/\s+/).length:0,sentences=value?value.split(/[.!?。！？]+/).filter(x=>x.trim()).length:0;$('stats').innerHTML='<div class="stat"><b>'+words+'</b><small>So‘z</small></div><div class="stat"><b>'+area.value.length+'</b><small>Belgi</small></div><div class="stat"><b>'+sentences+'</b><small>Gap</small></div>'}
 function loadVoices(){if(!('speechSynthesis'in window))return;availableVoices=speechSynthesis.getVoices();let select=$('voice'),previous=select.value;select.innerHTML='';if(!availableVoices.length){select.innerHTML='<option value="">Brauzer standart ovozi</option>';return}availableVoices.forEach((v,i)=>{let option=document.createElement('option');option.value=String(i);option.textContent=v.name+' ('+v.lang+')';select.appendChild(option)});let preferred=availableVoices.findIndex(v=>/^uz([_-]|$)/i.test(v.lang));select.value=previous&&availableVoices[Number(previous)]?previous:String(preferred>=0?preferred:0)}
-function speak(){if(!area.value.trim()){$('status').textContent='Avval matn kiriting.';return}if(!('speechSynthesis'in window)||!('SpeechSynthesisUtterance'in window)){$('status').textContent='Bu brauzer ovoz chiqarishni qo‘llamaydi.';return}speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(area.value),idx=Number($('voice').value),voice=availableVoices[idx];if(voice){u.voice=voice;u.lang=voice.lang}else{u.lang='uz-UZ'}u.rate=Number($('rate').value)||1;u.onstart=()=>{$('status').textContent='Ovoz chiqarilmoqda...'};u.onend=()=>{$('status').textContent='O‘qib berish tugadi.'};u.onerror=e=>{$('status').textContent='Ovoz xatosi: '+e.error};if(!voice||!/^uz([_-]|$)/i.test(voice.lang))$('status').textContent='Brauzerda o‘zbekcha ovoz topilmadi; tanlangan ovoz talaffuzi farq qilishi mumkin.';speechSynthesis.speak(u)}
+let speechRun=0;
+function splitForSpeech(value,limit=220){
+ const sentences=String(value).replace(/\s+/g," ").trim().match(/[^.!?。！？]+[.!?。！？]?/gu)||[];
+ const chunks=[];let current="";
+ const length=s=>Array.from(s).length;
+ const pushCurrent=()=>{if(current.trim())chunks.push(current.trim());current=""};
+ for(const raw of sentences){
+  const sentence=raw.trim();if(!sentence)continue;
+  if(length(sentence)<=limit){
+   const joined=(current+" "+sentence).trim();
+   if(length(joined)>limit)pushCurrent();
+   current=(current+" "+sentence).trim();
+   continue;
+  }
+  const words=sentence.split(/\s+/);let part="";
+  for(const word of words){
+   if(length(word)>limit){
+    if(part){if(current)pushCurrent();chunks.push(part);part=""}
+    const chars=Array.from(word);
+    for(let i=0;i<chars.length;i+=limit){if(current)pushCurrent();chunks.push(chars.slice(i,i+limit).join(""))}
+    continue;
+   }
+   const joined=(part+" "+word).trim();
+   if(length(joined)>limit){if(current)pushCurrent();if(part)chunks.push(part);part=word}
+   else part=joined;
+  }
+  if(part){if(current)pushCurrent();current=part}
+ }
+ pushCurrent();return chunks;
+}
+function speak(){
+ if(!area.value.trim()){$("status").textContent="Avval matn kiriting.";return}
+ if(!("speechSynthesis"in window)||!("SpeechSynthesisUtterance"in window)){$("status").textContent="Bu brauzer ovoz chiqarishni qo‘llamaydi.";return}
+ const chunks=splitForSpeech(area.value,220);
+ if(!chunks.length){$("status").textContent="O‘qish uchun matn topilmadi.";return}
+ const run=++speechRun;
+ speechSynthesis.cancel();
+ const idx=Number($("voice").value),voice=availableVoices[idx];
+ const warning=!voice||!/^uz([_-]|$)/i.test(voice.lang)?" · O‘zbekcha ovoz mavjud emas": "";
+ let next=0;
+ function playNext(){
+  if(run!==speechRun)return;
+  if(next>=chunks.length){$("status").textContent="O‘qib berish tugadi.";return}
+  const part=chunks[next],position=next+1,u=new SpeechSynthesisUtterance(part);
+  if(voice){u.voice=voice;u.lang=voice.lang}else u.lang="uz-UZ";
+  u.rate=Number($("rate").value)||1;
+  u.onstart=()=>{if(run===speechRun)$("status").textContent="O‘qilmoqda: "+position+"/"+chunks.length+warning};
+  u.onend=()=>{if(run!==speechRun)return;next++;playNext()};
+  u.onerror=e=>{if(run!==speechRun)return;if(e.error==="canceled"||e.error==="interrupted")return;$("status").textContent="Ovoz xatosi: "+e.error;speechRun++};
+  speechSynthesis.speak(u);
+ }
+ playNext();
+}
 function stopSpeak(){if('speechSynthesis'in window)speechSynthesis.cancel();$('status').textContent='O‘qish to‘xtatildi.'}
 function startRec(){let R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){$('status').textContent='Nutqni tanish bu brauzerda mavjud emas. Chrome’da mikrofon ruxsatini tekshiring.';return}if(recognition)recognition.stop();recognition=new R();recognition.lang='uz-UZ';recognition.interimResults=true;recognition.continuous=true;recognition.onresult=e=>{let text='';for(let i=0;i<e.results.length;i++)text+=e.results[i][0].transcript+(e.results[i].isFinal?' ':'');area.value=text.trim();count()};recognition.onerror=e=>{$('status').textContent='Mikrofon xatosi: '+e.error};recognition.onend=()=>{$('status').textContent='Nutqni tinglash yakunlandi.';recognition=null};try{recognition.start();$('status').textContent='Tinglayapman... Gapiring.'}catch(e){$('status').textContent='Mikrofonni ishga tushirib bo‘lmadi. Ruxsatni tekshiring.'}}
 function stopRec(){if(recognition){recognition.stop();recognition=null;$('status').textContent='Tinglash to‘xtatildi.'}else $('status').textContent='Hozir mikrofon faol emas.'}
